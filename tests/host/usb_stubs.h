@@ -11,6 +11,9 @@
 #define TUSB_DESC_ENDPOINT 5
 #define TUSB_XFER_BULK 2
 #define TUSB_CLASS_VENDOR_SPECIFIC 255
+#define TUSB_CLASS_MISC 0xef
+#define MISC_SUBCLASS_COMMON 2
+#define MISC_PROTOCOL_IAD 1
 #define TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP 32
 #define HID_ITF_PROTOCOL_KEYBOARD 1
 #define TUD_CONFIG_DESC_LEN 9
@@ -25,6 +28,23 @@
   8,11,i,2,2,2,0,s,9,4,i,0,1,2,2,0,s,5,0x24,0,0x20,1,5,0x24,1,0,(i+1), \
   4,0x24,2,2,5,0x24,6,i,(i+1),7,5,n,3,U16_BYTES(nz),16, \
   9,4,(i+1),0,2,10,0,0,0,7,5,o,2,U16_BYTES(z),0,7,5,e,2,U16_BYTES(z),0
+// Structure-compatible stand-in for TinyUSB's mono UAC2 microphone template.
+#define TUD_AUDIO_MIC_ONE_CH_DESC_LEN 132
+#define TUD_AUDIO_EP_SIZE(f,b,c) 0
+#define TUD_AUDIO_MIC_ONE_CH_DESCRIPTOR(i,s,nb,nbits,ep,sz) \
+  8,11,i,2,1,0,0x20,0, \
+  9,4,i,0,0,1,1,0x20,s, \
+  9,0x24,1,0,2,4,U16_BYTES(76),0, \
+  8,0x24,0x0a,4,3,2,1,0, \
+  17,0x24,2,1,U16_BYTES(0x0201),3,4,1,0,0,0,0,0,0,0,0, \
+  12,0x24,3,3,U16_BYTES(0x0101),1,2,4,U16_BYTES(0),0, \
+  14,0x24,6,2,1,0,0,0,0,0,0,0,0,0, \
+  9,4,(i+1),0,0,1,2,0x20,0, \
+  9,4,(i+1),1,1,1,2,0x20,0, \
+  16,0x24,1,3,0,1,1,0,0,0,0,1,0,0,0,0, \
+  6,0x24,2,1,nb,nbits, \
+  7,5,ep,5,U16_BYTES(sz),1, \
+  8,0x25,1,1,0,0,U16_BYTES(0)
 typedef struct __attribute__((packed)) {
   uint8_t bLength, bDescriptorType;
   uint16_t bcdUSB;

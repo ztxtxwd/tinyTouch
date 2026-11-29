@@ -8,6 +8,7 @@
 
 #include <string.h>
 
+#include "audio_mic.h"
 #include "config_console.h"
 #include "device_config.h"
 #include "fingerprint.h"
@@ -70,6 +71,13 @@ void app_main(void) {
   (void)fingerprint_count();
   piv_init();
   usb_ccid_start(piv_handle_apdu);
+  // The UAC2 microphone is part of the HID-mode USB configuration; the I2S
+  // receiver can start regardless of the selected device mode.
+  esp_err_t mic_result = audio_mic_start();
+  if (mic_result != ESP_OK) {
+    ESP_LOGW("tiny_touch", "USB microphone unavailable: %s",
+             esp_err_to_name(mic_result));
+  }
   config_console_start();
   touch_pin_hid_start();
   // All persistent state and runtime services initialized successfully. Keep

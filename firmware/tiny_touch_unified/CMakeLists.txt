@@ -39,3 +39,30 @@ if(NOT (IDF_VERSION_MAJOR EQUAL 5 AND IDF_VERSION_MINOR EQUAL 3))
     "Install or select ESP-IDF 5.3 before building.")
 endif()
 project(tiny_touch_unified)
+
+# esp_tinyusb ships a fixed tusb_config.h that does not expose TinyUSB's UAC2
+# class. Enable the audio class for the TinyUSB core target itself; main's
+# tusb_config.h mirrors these values for the application side. Keep the two
+# definitions in sync.
+idf_build_get_property(tiny_touch_build_components BUILD_COMPONENTS)
+if("espressif__tinyusb" IN_LIST tiny_touch_build_components)
+  set(tiny_touch_tinyusb_component "espressif__tinyusb")
+else()
+  set(tiny_touch_tinyusb_component "tinyusb")
+endif()
+idf_component_get_property(tiny_touch_tinyusb_lib
+                           ${tiny_touch_tinyusb_component} COMPONENT_LIB)
+if(TARGET ${tiny_touch_tinyusb_lib})
+  target_compile_definitions(${tiny_touch_tinyusb_lib} PRIVATE
+    CFG_TUD_AUDIO=1
+    CFG_TUD_AUDIO_FUNC_1_DESC_LEN=TUD_AUDIO_MIC_ONE_CH_DESC_LEN
+    CFG_TUD_AUDIO_FUNC_1_CTRL_BUF_SZ=64
+    CFG_TUD_AUDIO_ENABLE_EP_IN=1
+    CFG_TUD_AUDIO_FUNC_1_SAMPLE_RATE=48000
+    CFG_TUD_AUDIO_FUNC_1_N_BYTES_PER_SAMPLE_TX=2
+    CFG_TUD_AUDIO_FUNC_1_N_CHANNELS_TX=1
+    CFG_TUD_AUDIO_FUNC_1_EP_IN_SZ_MAX=98
+    CFG_TUD_AUDIO_FUNC_1_EP_IN_SW_BUF_SZ=512
+    CFG_TUD_AUDIO_EP_IN_FLOW_CONTROL=1
+  )
+endif()

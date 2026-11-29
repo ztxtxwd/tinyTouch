@@ -71,8 +71,12 @@ static bool apdu(const uint8_t *a, size_t n, uint8_t *r, size_t *rn, size_t cap)
 static void check_descriptor(bool exposed) {
   uint8_t *d = tiny_touch_configuration_descriptor;
   size_t len = d[2] | (d[3] << 8);
-  assert(d[4] == 4 && len <= sizeof(tiny_touch_configuration_descriptor));
-  int interfaces = 0, cards = 0, hid = 0, cdc = 0;
+  assert(d[4] == (exposed ? 4 : 6) &&
+         len <= sizeof(tiny_touch_configuration_descriptor));
+  // HID-mode descriptors include the UAC2 microphone's AC interface plus both
+  // AS alternate settings, so the interface descriptor count (7) is one larger
+  // than bNumInterfaces (6).
+  int interfaces = 0, cards = 0, hid = 0, cdc = 0, audio = 0;
   for (size_t off = 9; off < len; off += d[off]) {
     assert(d[off] >= 2 && off + d[off] <= len);
     if (d[off + 1] != TUSB_DESC_INTERFACE) continue;
@@ -81,11 +85,16 @@ static void check_descriptor(bool exposed) {
     if (itf->bInterfaceClass == 0x0b) cards++;
     if (itf->bInterfaceClass == 3) { assert(itf->bInterfaceNumber == 1); hid++; }
     if (itf->bInterfaceClass == 2) { assert(itf->bInterfaceNumber == 2); cdc++; }
+    if (itf->bInterfaceClass == 1) {
+      assert(itf->bInterfaceNumber == 4 || itf->bInterfaceNumber == 5);
+      audio++;
+    }
     uint16_t claimed = ccid_open(0, itf, len - off);
     if (itf->bInterfaceNumber == 0) assert(claimed == (exposed ? 77 : 9));
     else assert(claimed == 0);
   }
-  assert(interfaces == 4 && cards == exposed && hid == 1 && cdc == 1);
+  assert(interfaces == (exposed ? 4 : 7) && cards == exposed && hid == 1 &&
+         cdc == 1 && audio == (exposed ? 0 : 3));
 }
 
 int main(void) {

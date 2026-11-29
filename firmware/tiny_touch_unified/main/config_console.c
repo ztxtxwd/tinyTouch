@@ -13,6 +13,7 @@
 #include "nvs_flash.h"
 #include "tusb.h"
 
+#include "audio_mic.h"
 #include "device_config.h"
 #include "fingerprint.h"
 #include "firmware_update.h"
@@ -470,6 +471,8 @@ static void ota_commit(const char *token) {
 static void handle_command(void) {
   if (strcmp(command, "PING") == 0) reply("PONG 6");
   else if (strcmp(command, "STATUS") == 0) status();
+  else if (strcmp(command, "MIC RAW") == 0) audio_mic_debug_report();
+  else if (strcmp(command, "MIC TONE") == 0) audio_mic_toggle_test_tone();
   else if (strcmp(command, "LOGS") == 0) touch_pin_hid_send_logs();
   else if (strcmp(command, "USB RECONNECT") == 0) usb_reconnect();
   else if (strcmp(command, "AUTH") == 0) authorize();

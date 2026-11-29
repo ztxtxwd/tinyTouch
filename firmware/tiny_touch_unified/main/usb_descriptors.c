@@ -14,7 +14,9 @@
 #define ITF_NUM_CCID 0
 #define ITF_NUM_HID 1
 #define ITF_NUM_CDC 2
-#define ITF_NUM_TOTAL 4
+#define ITF_NUM_AUDIO 4
+#define ITF_NUM_TOTAL_PIV 4
+#define ITF_NUM_TOTAL 6
 
 #define EPNUM_CCID_OUT 0x01
 #define EPNUM_CCID_IN 0x81
@@ -22,9 +24,22 @@
 #define EPNUM_CDC_NOTIF 0x83
 #define EPNUM_CDC_OUT 0x04
 #define EPNUM_CDC_IN 0x84
+// EP1 is unused in the HID-mode configuration (the vendor placeholder has no
+// endpoints), so keep the audio endpoint on the lowest IN endpoint number.
+#define EPNUM_AUDIO_IN 0x81
 #define CCID_DESC_LEN (9 + 54 + 7 + 7)
-#define CONFIG_TOTAL_LEN \
+
+// ESP32-S3 exposes four IN endpoints besides EP0. The PIV configuration uses
+// all of them (CCID, HID, CDC notification, CDC data), so the UAC2 microphone
+// is only present in the HID-mode configuration, which uses three.
+#define AUDIO_EP_SIZE TUD_AUDIO_EP_SIZE(48000, 2, 1)
+#define AUDIO_DESC_LEN TUD_AUDIO_MIC_ONE_CH_DESC_LEN
+#define PIV_CONFIG_LEN \
   (TUD_CONFIG_DESC_LEN + CCID_DESC_LEN + TUD_HID_DESC_LEN + TUD_CDC_DESC_LEN)
+#define IDLE_CONFIG_LEN \
+  (TUD_CONFIG_DESC_LEN + 9 + TUD_HID_DESC_LEN + TUD_CDC_DESC_LEN + AUDIO_DESC_LEN)
+#define CONFIG_TOTAL_LEN \
+  (IDLE_CONFIG_LEN > PIV_CONFIG_LEN ? IDLE_CONFIG_LEN : PIV_CONFIG_LEN)
 
 uint8_t const tiny_touch_hid_report_descriptor[] = {
   TUD_HID_REPORT_DESC_KEYBOARD()
@@ -34,9 +49,11 @@ const tusb_desc_device_t tiny_touch_device_descriptor = {
   .bLength = sizeof(tusb_desc_device_t),
   .bDescriptorType = TUSB_DESC_DEVICE,
   .bcdUSB = USB_BCD,
-  .bDeviceClass = 0x00,
-  .bDeviceSubClass = 0x00,
-  .bDeviceProtocol = 0x00,
+  // The HID-mode configuration carries an IAD for the UAC2 microphone.
+  // USB requires IAD-bearing composite devices to advertise this triple.
+  .bDeviceClass = TUSB_CLASS_MISC,
+  .bDeviceSubClass = MISC_SUBCLASS_COMMON,
+  .bDeviceProtocol = MISC_PROTOCOL_IAD,
   .bMaxPacketSize0 = CFG_TUD_ENDPOINT0_SIZE,
   .idVendor = USB_VID,
   .idProduct = USB_PID,
@@ -48,7 +65,7 @@ const tusb_desc_device_t tiny_touch_device_descriptor = {
 };
 
 static const uint8_t piv_configuration[] = {
-  TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0, CONFIG_TOTAL_LEN,
+  TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL_PIV, 0, PIV_CONFIG_LEN,
                         TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP, 100),
 
   9, TUSB_DESC_INTERFACE, ITF_NUM_CCID, 0, 2, 0x0b, 0x00, 0x00, 0,
@@ -87,14 +104,15 @@ static const uint8_t piv_configuration[] = {
 // Reserve interface 0 so HID and CDC keep their interface numbers across a
 // reconnect. This empty vendor interface advertises no smart-card capability.
 static const uint8_t idle_configuration[] = {
-  TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0,
-      TUD_CONFIG_DESC_LEN + 9 + TUD_HID_DESC_LEN + TUD_CDC_DESC_LEN,
+  TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0, IDLE_CONFIG_LEN,
       TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP, 100),
   9, TUSB_DESC_INTERFACE, ITF_NUM_CCID, 0, 0, TUSB_CLASS_VENDOR_SPECIFIC, 0, 0, 0,
   TUD_HID_DESCRIPTOR(ITF_NUM_HID, 0, HID_ITF_PROTOCOL_KEYBOARD,
       sizeof(tiny_touch_hid_report_descriptor), EPNUM_HID, 8, HID_POLL_INTERVAL_MS),
   TUD_CDC_DESCRIPTOR(ITF_NUM_CDC, 0, EPNUM_CDC_NOTIF, 8,
       EPNUM_CDC_OUT, EPNUM_CDC_IN, 64),
+  TUD_AUDIO_MIC_ONE_CH_DESCRIPTOR(ITF_NUM_AUDIO, 0, 2, 16,
+      EPNUM_AUDIO_IN, AUDIO_EP_SIZE),
 };
 
 // esp_tinyusb retains this pointer. Replace its contents only while detached,
